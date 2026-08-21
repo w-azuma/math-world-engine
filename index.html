@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>MATH: THE WORLD ENGINE</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+:root{
+  --void:#0A0B12;
+  --panel:#14162A;
+  --panel-line:#262A46;
+  --violet:#8B5CF6;
+  --violet-dim:#4C3B87;
+  --amber:#FFB454;
+  --text:#E8E6F2;
+  --text-dim:#6B7280;
+}
+
+*{box-sizing:border-box; margin:0; padding:0;}
+
+html,body{
+  width:100%; height:100%;
+  background:var(--void);
+  color:var(--text);
+  font-family:'Space Grotesk', sans-serif;
+  overflow:hidden;
+}
+
+#app{
+  display:grid;
+  grid-template-columns: 340px 1fr;
+  width:100vw; height:100vh;
+}
+
+@media (max-width: 760px){
+  #app{ grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  #panel{ max-height:46vh; }
+}
+
+/* ---------- left panel ---------- */
+#panel{
+  background:var(--panel);
+  border-right:1px solid var(--panel-line);
+  padding:28px 22px;
+  overflow-y:auto;
+  position:relative;
+  z-index:2;
+}
+
+.eyebrow{
+  font-family:'JetBrains Mono', monospace;
+  font-size:11px;
+  letter-spacing:0.18em;
+  color:var(--violet);
+  text-transform:uppercase;
+}
+
+h1{
+  font-size:22px;
+  font-weight:700;
+  line-height:1.25;
+  margin-top:6px;
+  letter-spacing:-0.01em;
+}
+
+.tagline{
+  font-size:13px;
+  color:var(--text-dim);
+  margin-top:10px;
+  line-height:1.6;
+}
+
+.section{
+  margin-top:30px;
+  padding-top:22px;
+  border-top:1px solid var(--panel-line);
+}
+
+.section-title{
+  font-size:11px;
+  font-family:'JetBrains Mono', monospace;
+  letter-spacing:0.12em;
+  color:var(--text-dim);
+  text-transform:uppercase;
+  margin-bottom:14px;
+}
+
+.formula-row{
+  display:flex;
+  align-items:baseline;
+  gap:10px;
+  font-family:'JetBrains Mono', monospace;
+  font-size:15px;
+  margin-bottom:16px;
+  padding:10px 12px;
+  border-radius:6px;
+  background:rgba(139,92,246,0.04);
+  border:1px solid transparent;
+  transition:border-color 0.4s, background 0.4s;
+}
+
+.formula-row.pulse{
+  border-color:var(--amber);
+  background:rgba(255,180,84,0.08);
+}
+
+.formula-name{
+  color:var(--violet);
+  min-width:64px;
+}
+
+.formula-eq{
+  color:var(--text-dim);
+}
+
+.formula-value{
+  flex:1;
+}
+
+input[type=range]{
+  width:100%;
+  accent-color:var(--violet);
+  height:2px;
+  background:var(--panel-line);
+  cursor:pointer;
+}
+
+.slider-block{ margin-bottom:20px; }
+
+.slider-label{
+  display:flex;
+  justify-content:space-between;
+  font-family:'JetBrains Mono', monospace;
+  font-size:12px;
+  margin-bottom:8px;
+  color:var(--text-dim);
+}
+
+.slider-label .val{
+  color:var(--amber);
+  font-weight:700;
+}
+
+.slider-label .name{ color:var(--text); }
+
+button.preset{
+  font-family:'JetBrains Mono', monospace;
+  font-size:11px;
+  background:transparent;
+  border:1px solid var(--panel-line);
+  color:var(--text-dim);
+  padding:8px 10px;
+  border-radius:4px;
+  cursor:pointer;
+  transition:all 0.2s;
+  margin-right:6px;
+  margin-bottom:6px;
+}
+button.preset:hover, button.preset:focus-visible{
+  border-color:var(--violet);
+  color:var(--violet);
+  outline:none;
+}
+
+.hint{
+  font-size:11px;
+  color:var(--text-dim);
+  line-height:1.6;
+  margin-top:16px;
+}
+
+/* ---------- canvas side ---------- */
+#stage{
+  position:relative;
+  overflow:hidden;
+}
+#stage canvas{ display:block; }
+
+#hud{
+  position:absolute;
+  top:20px; right:24px;
+  font-family:'JetBrains Mono', monospace;
+  font-size:11px;
+  color:var(--text-dim);
+  text-align:right;
+  line-height:1.7;
+  pointer-events:none;
+  z-index:3;
+}
+#hud .k{ color:var(--violet); }
+
+#phase-badge{
+  position:absolute;
+  bottom:20px; left:24px;
+  font-family:'JetBrains Mono', monospace;
+  font-size:11px;
+  color:var(--text-dim);
+  z-index:3;
+  letter-spacing:0.08em;
+}
+#phase-badge .n{ color:var(--amber); font-weight:700; }
+
+::-webkit-scrollbar{ width:6px; }
+::-webkit-scrollbar-thumb{ background:var(--panel-line); border-radius:3px; }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <div id="panel">
+    <div class="eyebrow">Math &rarr; World</div>
+    <h1>MATH: THE WORLD ENGINE</h1>
+    <p class="tagline">数式を書き換えると、物理法則と地形がリアルタイムに変わる。左のパラメータを動かして、右の世界に触れてみてください。</p>
+
+    <div class="section">
+      <div class="section-title">Phase 1 — 物理法則を書き換える</div>
+
+      <div class="formula-row" id="row-g">
+        <span class="formula-name">gravity</span>
+        <span class="formula-eq">g =</span>
+        <span class="formula-value" id="val-g">9.8</span>
+      </div>
+      <div class="slider-block">
+        <div class="slider-label"><span class="name">重力 g</span><span class="val" id="lbl-g">9.8</span></div>
+        <input type="range" id="g" min="0.5" max="30" step="0.1" value="9.8">
+      </div>
+
+      <div class="formula-row" id="row-v">
+        <span class="formula-name">velocity</span>
+        <span class="formula-eq">v =</span>
+        <span class="formula-value" id="val-v">1.0</span>
+      </div>
+      <div class="slider-block">
+        <div class="slider-label"><span class="name">速度係数 v</span><span class="val" id="lbl-v">1.0</span></div>
+        <input type="range" id="v" min="0.1" max="4" step="0.1" value="1.0">
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Phase 2 — 数式で地形を生成する</div>
+
+      <div class="slider-block">
+        <div class="slider-label"><span class="name">振幅 amp</span><span class="val" id="lbl-amp">1.4</span></div>
+        <input type="range" id="amp" min="0" max="4" step="0.1" value="1.4">
+      </div>
+      <div class="slider-block">
+        <div class="slider-label"><span class="name">周波数 freq</span><span class="val" id="lbl-freq">0.35</span></div>
+        <input type="range" id="freq" min="0.05" max="1.2" step="0.01" value="0.35">
+      </div>
+      <div class="slider-block">
+        <div class="slider-label"><span class="name">位相速度 speed</span><span class="val" id="lbl-speed">0.6</span></div>
+        <input type="range" id="speed" min="0" max="3" step="0.05" value="0.6">
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">プリセット（世界を書き換える）</div>
+      <button class="preset" data-preset="normal">通常の物理</button>
+      <button class="preset" data-preset="moon">月面重力</button>
+      <button class="preset" data-preset="chaos">数式の神様</button>
+      <button class="preset" data-preset="calm">凪いだ海</button>
+      <p class="hint">
+        スライダーを動かすと該当パネルが琥珀色に光り、右の世界がその瞬間に反応します。これは「数式を編集する = 世界のルールを書き換える」という体験の核になっている部分です。
+      </p>
+    </div>
+  </div>
+
+  <div id="stage">
+    <div id="hud">
+      <div><span class="k">FPS</span> <span id="fps">--</span></div>
+      <div><span class="k">g</span> = <span id="hud-g">9.8</span> m/s²</div>
+      <div><span class="k">v</span> = <span id="hud-v">1.0</span>×</div>
+    </div>
+    <div id="phase-badge">PHASE <span class="n">0–2</span> · CORE ENGINE + LAW BREAKER + MATHCRAFT</div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ============================================================
+// MATH: THE WORLD ENGINE — Core (Phase 0) + LAW BREAKER (Phase1)
+// + MATHCRAFT terrain seed (Phase2)
+// ============================================================
+
+// ---- Phase 0: central math-state store ----------------------
+// Every visual/physical property of the world reads from here.
+// Changing a value here is, by design, the ONLY way the world changes.
+const MathState = {
+  gravity: 9.8,      // LAW BREAKER
+  velocityScale: 1.0,// LAW BREAKER
+  amp: 1.4,          // MATHCRAFT terrain
+  freq: 0.35,        // MATHCRAFT terrain
+  speed: 0.6,        // MATHCRAFT terrain phase speed
+  time: 0
+};
+
+// ---- renderer / scene / camera --------------------------------
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+stage.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x0A0B12, 0.028);
+scene.background = new THREE.Color(0x0A0B12);
+
+const camera = new THREE.PerspectiveCamera(52, 1, 0.1, 200);
+camera.position.set(0, 9, 18);
+camera.lookAt(0, 0, 0);
+
+function resize(){
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+
+// ---- lighting ---------------------------------------------------
+const ambient = new THREE.AmbientLight(0x8B5CF6, 0.35);
+scene.add(ambient);
+const key = new THREE.DirectionalLight(0xffffff, 1.1);
+key.position.set(6, 12, 8);
+scene.add(key);
+const rim = new THREE.PointLight(0xFFB454, 1.6, 40);
+rim.position.set(-6, 4, -4);
+scene.add(rim);
+
+// ---- MATHCRAFT: terrain generated purely from a formula ---------
+// height(x,z,t) = amp * sin(freq*x + t*speed) * cos(freq*z + t*speed)
+const GRID = 64;
+const SIZE = 34;
+const terrainGeo = new THREE.PlaneGeometry(SIZE, SIZE, GRID, GRID);
+terrainGeo.rotateX(-Math.PI / 2);
+const terrainMat = new THREE.MeshStandardMaterial({
+  color: 0x1c1f3a,
+  emissive: 0x2a1a4d,
+  emissiveIntensity: 0.25,
+  metalness: 0.2,
+  roughness: 0.6,
+  wireframe: false,
+  flatShading: true
+});
+const terrain = new THREE.Mesh(terrainGeo, terrainMat);
+scene.add(terrain);
+
+const wireMat = new THREE.MeshBasicMaterial({ color: 0x8B5CF6, wireframe: true, transparent: true, opacity: 0.18 });
+const terrainWire = new THREE.Mesh(terrainGeo, wireMat);
+terrainWire.position.y = 0.02;
+scene.add(terrainWire);
+
+function updateTerrain(){
+  const pos = terrainGeo.attributes.position;
+  const { amp, freq, speed, time } = MathState;
+  for (let i = 0; i < pos.count; i++){
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
+    const y = amp * Math.sin(freq * x + time * speed) * Math.cos(freq * z + time * speed);
+    pos.setY(i, y);
+  }
+  pos.needsUpdate = true;
+  terrainGeo.computeVertexNormals();
+}
+
+// ---- LAW BREAKER: a body governed live by gravity & velocity ----
+const ballGeo = new THREE.IcosahedronGeometry(0.6, 1);
+const ballMat = new THREE.MeshStandardMaterial({
+  color: 0xFFB454, emissive: 0x552b00, emissiveIntensity: 0.4, metalness: 0.3, roughness: 0.35
+});
+const ball = new THREE.Mesh(ballGeo, ballMat);
+scene.add(ball);
+
+let ballY = 8;
+let ballVY = 0;
+const BOUNCE_DAMPING = 0.72;
+
+function updateBall(dt){
+  // classic kinematics, but g and v are LIVE formula parameters
+  ballVY -= MathState.gravity * dt;
+  ballY += ballVY * dt * MathState.velocityScale;
+
+  const groundY = MathState.amp * Math.sin(MathState.freq * 0 + MathState.time * MathState.speed)
+                * Math.cos(MathState.freq * 0 + MathState.time * MathState.speed) + 0.6;
+
+  if (ballY < groundY){
+    ballY = groundY;
+    ballVY = Math.abs(ballVY) * BOUNCE_DAMPING;
+    pulseRow('row-g');
+  }
+  ball.position.set(0, ballY, 0);
+  ball.rotation.x += dt * MathState.velocityScale * 0.6;
+  ball.rotation.y += dt * MathState.velocityScale * 0.4;
+}
+
+// ---- orbiting satellites: their orbit speed also reads velocity --
+const sats = [];
+for (let i = 0; i < 5; i++){
+  const g = new THREE.SphereGeometry(0.22, 16, 16);
+  const m = new THREE.MeshStandardMaterial({ color: 0x8B5CF6, emissive: 0x3b2166, emissiveIntensity: 0.6 });
+  const mesh = new THREE.Mesh(g, m);
+  const radius = 5 + i * 1.4;
+  scene.add(mesh);
+  sats.push({ mesh, radius, offset: i * 1.3 });
+}
+
+function updateSats(){
+  sats.forEach(s => {
+    const a = MathState.time * MathState.velocityScale * 0.5 + s.offset;
+    s.mesh.position.set(Math.cos(a) * s.radius, 2.4 + Math.sin(a * 1.3) * 0.6, Math.sin(a) * s.radius);
+  });
+}
+
+// ---- render loop --------------------------------------------------
+const clock = new THREE.Clock();
+let fpsAcc = 0, fpsCount = 0, fpsTimer = 0;
+
+function animate(){
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  MathState.time += dt;
+
+  updateTerrain();
+  updateBall(dt);
+  updateSats();
+
+  camera.position.x = Math.sin(MathState.time * 0.06) * 18;
+  camera.position.z = Math.cos(MathState.time * 0.06) * 18;
+  camera.lookAt(0, 1, 0);
+
+  renderer.render(scene, camera);
+
+  fpsAcc += dt; fpsCount++;
+  fpsTimer += dt;
+  if (fpsTimer > 0.5){
+    document.getElementById('fps').textContent = Math.round(fpsCount / fpsAcc);
+    fpsAcc = 0; fpsCount = 0; fpsTimer = 0;
+  }
+}
+
+resize();
+animate();
+
+// ---- UI wiring: editing a formula IS editing the world -----------
+function pulseRow(id){
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.add('pulse');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('pulse'), 450);
+}
+
+function bindSlider(id, stateKey, labelId, valId, hudId, decimals){
+  const el = document.getElementById(id);
+  const lbl = document.getElementById(labelId);
+  const val = document.getElementById(valId);
+  const hud = hudId ? document.getElementById(hudId) : null;
+  el.addEventListener('input', () => {
+    const v = parseFloat(el.value);
+    MathState[stateKey] = v;
+    const shown = v.toFixed(decimals);
+    lbl.textContent = shown;
+    if (val) val.textContent = shown;
+    if (hud) hud.textContent = shown;
+    pulseRow(id === 'g' ? 'row-g' : id === 'v' ? 'row-v' : null);
+  });
+}
+
+bindSlider('g', 'gravity', 'lbl-g', 'val-g', 'hud-g', 1);
+bindSlider('v', 'velocityScale', 'lbl-v', 'val-v', 'hud-v', 1);
+bindSlider('amp', 'amp', 'lbl-amp', null, null, 1);
+bindSlider('freq', 'freq', 'lbl-freq', null, null, 2);
+bindSlider('speed', 'speed', 'lbl-speed', null, null, 2);
+
+// ---- presets: swapping the whole rule-set at once -----------------
+const PRESETS = {
+  normal: { gravity: 9.8, velocityScale: 1.0, amp: 1.4, freq: 0.35, speed: 0.6 },
+  moon:   { gravity: 1.6, velocityScale: 1.4, amp: 0.6, freq: 0.2,  speed: 0.3 },
+  chaos:  { gravity: 24,  velocityScale: 2.6, amp: 3.4, freq: 0.9,  speed: 1.8 },
+  calm:   { gravity: 4.0, velocityScale: 0.5, amp: 0.4, freq: 0.15, speed: 0.15 }
+};
+
+function applyPreset(name){
+  const p = PRESETS[name];
+  if (!p) return;
+  Object.entries(p).forEach(([k, v]) => { MathState[k] = v; });
+  document.getElementById('g').value = p.gravity;
+  document.getElementById('v').value = p.velocityScale;
+  document.getElementById('amp').value = p.amp;
+  document.getElementById('freq').value = p.freq;
+  document.getElementById('speed').value = p.speed;
+  document.getElementById('lbl-g').textContent = document.getElementById('val-g').textContent = document.getElementById('hud-g').textContent = p.gravity.toFixed(1);
+  document.getElementById('lbl-v').textContent = document.getElementById('val-v').textContent = document.getElementById('hud-v').textContent = p.velocityScale.toFixed(1);
+  document.getElementById('lbl-amp').textContent = p.amp.toFixed(1);
+  document.getElementById('lbl-freq').textContent = p.freq.toFixed(2);
+  document.getElementById('lbl-speed').textContent = p.speed.toFixed(2);
+  pulseRow('row-g'); pulseRow('row-v');
+}
+
+document.querySelectorAll('.preset').forEach(btn => {
+  btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
+});
+</script>
+</body>
+</html>
